@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le lac d'Annecy en relief : carte 3D et affiches</title>
+<meta name="description" content="Le vrai relief du lac d'Annecy en 3D : choisissez une plage, un sommet ou un point de vue, la carte s'y rend, puis créez l'affiche de ce lieu en PNG.">
+<meta name="author" content="Pierre Dunand-Chatellet">
+<link rel="canonical" href="https://dunandchatellet.fr/lac/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Le lac d'Annecy en relief : carte 3D et affiches">
+<meta property="og:description" content="Le vrai relief du lac d'Annecy en 3D : choisissez une plage, un sommet ou un point de vue, la carte s'y rend, puis créez l'affiche de ce lieu en PNG.">
+<meta property="og:url" content="https://dunandchatellet.fr/lac/">
+<meta property="og:image" content="https://dunandchatellet.fr/lac/assets/apercu.jpg?v=20261211-1">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Le lac d'Annecy en relief, vu du nord, avec la liste des lieux à gauche.">
+<meta property="og:site_name" content="Pierre Dunand-Chatellet">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<script src="/stats/compteur.js" defer></script>
+<meta name="theme-color" content="#f3eee4">
+<link rel="preload" href="assets/donnees/relief.bin" as="fetch" crossorigin>
+<style>
+@font-face{font-family:Fraunces;src:url(assets/polices/fraunces-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Fraunces;src:url(assets/polices/fraunces-latin-opsz-italic.woff2) format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:Figtree;src:url(assets/polices/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--papier:oklch(0.96 0.014 85);--encre:oklch(0.27 0.03 60);--doux:oklch(0.45 0.03 60);--trait:oklch(0.86 0.02 80);--lac:oklch(0.47 0.1 232);--choisi:oklch(0.92 0.03 232);--panneau:27rem}
+*{box-sizing:border-box}
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+body{margin:0;font:400 1.0625rem/1.5 Figtree,system-ui,sans-serif;color:var(--encre);background:var(--papier)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--lac);outline-offset:2px;border-radius:3px}
+.carte{position:fixed;inset:0;width:100%;height:100%;display:block}
+.lieux{position:fixed;inset:0;pointer-events:none;z-index:1}
+.lieux span{position:absolute;left:0;top:0;font:600 1rem/1 Figtree,sans-serif;color:var(--encre);white-space:nowrap;opacity:0;transition:opacity .2s;
+  text-shadow:0 0 3px var(--papier),0 0 3px var(--papier),0 0 6px var(--papier);translate:-50% -100%;padding-bottom:.55rem}
+.lieux span::after{content:"";position:absolute;left:50%;bottom:0;width:.6rem;height:.6rem;margin-left:-.3rem;border-radius:50%;background:var(--encre);box-shadow:0 0 0 2px var(--papier)}
+.lieux span.vu{opacity:1}
+.lieux span.eau::after{background:var(--lac)}
+.lieux span.actif{font:italic 700 1.35rem/1 Fraunces,serif;color:var(--lac);z-index:2}
+
+.panneau{position:fixed;z-index:3;left:0;top:0;bottom:0;width:var(--panneau);background:var(--papier);border-right:1px solid var(--trait);overflow:auto;overscroll-behavior:contain;padding:1.6rem 1.6rem 2rem}
+.sur{margin:0;font:italic 500 1.1rem Fraunces,serif;color:var(--lac)}
+h1{font:600 3.1rem/.95 Fraunces,serif;font-variation-settings:"opsz" 144;letter-spacing:-.025em;margin:.3rem 0 1rem}
+.chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:0 0 1.2rem;padding:.8rem 0;border-block:1px solid var(--trait);list-style:none;font-size:1rem;color:var(--doux)}
+.chiffres b{display:block;font:600 1.5rem/1.1 Fraunces,serif;color:var(--encre);font-variant-numeric:lining-nums}
+h2{font:600 1.35rem Fraunces,serif;margin:1.4rem 0 .3rem}
+.panneau ul.liste{list-style:none;margin:0;padding:0}
+.liste li{border-bottom:1px solid var(--trait)}
+.liste button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:baseline;gap:1rem;width:100%;min-height:48px;padding:.6rem .5rem;cursor:pointer;border-radius:3px}
+.liste button span{font-weight:700;font-size:1.0625rem}
+.liste button small{font-size:1rem;color:var(--doux);white-space:nowrap;font-variant-numeric:tabular-nums}
+.liste button[aria-expanded="true"]{background:var(--choisi)}
+.liste button[aria-expanded="true"] span{color:var(--lac)}
+@media (hover:hover) and (pointer:fine){.liste button:hover span{text-decoration:underline;text-underline-offset:.2em}}
+.liste p{margin:0;padding:.3rem .5rem .9rem}
+.retour{all:unset;box-sizing:border-box;cursor:pointer;margin-top:1.4rem;min-height:44px;display:inline-flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+.panneau footer{margin-top:2rem;font-size:1rem;color:var(--doux)}
+
+.liste .creer{width:auto;justify-content:center;display:inline-flex;align-items:center;min-height:44px;margin:0 .5rem .9rem;padding:.4rem 1rem;border:0;border-radius:4px;background:var(--encre);color:var(--papier);font:700 1rem Figtree,sans-serif;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.liste .creer:hover{background:var(--lac)}}
+.liste .creer:active,.poster .telecharger:active{scale:.98}
+.poster{width:min(64rem,calc(100% - 2rem));max-height:calc(100svh - 2rem);padding:0;border:0;border-radius:8px;background:var(--papier);color:var(--encre);opacity:1;transition:opacity .2s,display .2s allow-discrete,overlay .2s allow-discrete}
+@starting-style{.poster[open]{opacity:0}}
+.poster::backdrop{background:oklch(0.2 0.02 60 / .55)}
+.poster-corps{display:grid;grid-template-columns:auto 1fr;gap:1.5rem 2rem;padding:1.5rem;align-items:start}
+.poster canvas{display:block;height:min(calc(100svh - 5rem),46rem);aspect-ratio:3/4;box-shadow:0 18px 40px -20px oklch(0.2 0.03 60 / .6)}
+.poster h2{margin:0 0 1rem;font-size:1.6rem}
+.poster fieldset{border:0;padding:0;margin:0 0 1.1rem}
+.poster legend,.poster .etiq{display:flex;justify-content:space-between;width:100%;padding:0;font-weight:700;margin-bottom:.4rem}
+.poster output{font-variant-numeric:tabular-nums;color:var(--lac);font-weight:700}
+.poster input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--lac);cursor:pointer}
+.poster fieldset:disabled{opacity:.45}
+.choix{display:flex;flex-wrap:wrap;gap:.5rem}
+.choix label{position:relative;display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.35rem .85rem .35rem .6rem;border:1px solid var(--trait);border-radius:999px;cursor:pointer}
+.choix input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.choix label:has(input:checked){border-color:var(--lac);background:var(--choisi)}
+.choix label:has(input:focus-visible){outline:3px solid var(--lac);outline-offset:2px}
+.pastille{width:1.3rem;height:1.3rem;border-radius:50%;box-shadow:inset 0 0 0 1px oklch(0.27 0.03 60 / .3)}
+.poster .telecharger{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border:0;border-radius:4px;background:var(--encre);color:var(--papier);font:800 1.1rem Figtree,sans-serif;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.poster .telecharger:hover{background:var(--lac)}}
+.fermer{all:unset;box-sizing:border-box;cursor:pointer;float:right;margin:-.6rem 0 0 1rem;min-height:44px;display:inline-flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+@media (prefers-reduced-motion:reduce){.liste .creer:active,.poster .telecharger:active{scale:1}}
+
+@media (max-width:700px){
+  :root{--panneau:100%}
+  .panneau{top:auto;height:52svh;border-right:0;border-top:1px solid var(--trait);border-radius:12px 12px 0 0;padding:1.1rem 1rem 2rem;box-shadow:0 -10px 30px -18px oklch(0.27 0.03 60 / .5)}
+  h1{font-size:2.3rem;margin-bottom:.7rem}
+  .poster{width:100%;max-width:100%;max-height:100svh;height:100svh;border-radius:0}
+  .poster-corps{grid-template-columns:1fr;padding:1rem}
+  .poster canvas{height:auto;width:100%}
+}
+</style>
+</head>
+<body>
+<canvas class="carte" aria-hidden="true"></canvas>
+<div class="lieux" aria-hidden="true"></div>
+<main class="panneau">
+  <p class="sur">Guide en relief</p>
+  <h1>Le lac d'Annecy</h1>
+  <ul class="chiffres">
+    <li><b>14,6 km</b>de long</li>
+    <li><b>27 km²</b>d'eau</li>
+    <li><b>82 m</b>au plus profond</li>
+  </ul>
+  <p>Choisissez un lieu : la carte s'y rend, et vous pouvez en faire une affiche. Le relief est celui de l'IGN, sans retouche, avec une courbe tous les 100 m.</p>
+  <div id="lieux"></div>
+  <button class="retour" type="button" hidden>Revoir tout le lac</button>
+  <footer>Relief : IGN, Géoplateforme (licence ouverte Etalab 2.0). Informations indicatives. Un projet de <a href="/projets.html">Pierre Dunand-Chatellet</a>.</footer>
+</main>
+<dialog class="poster" aria-labelledby="t-poster">
+  <div class="poster-corps">
+    <canvas width="900" height="1200" role="img" aria-label="Aperçu de l'affiche du lieu choisi"></canvas>
+    <form id="f-poster" method="dialog">
+      <button class="fermer" type="submit">Fermer</button>
+      <h2 id="t-poster">Affiche : <span></span></h2>
+      <fieldset>
+        <legend>Style</legend>
+        <div class="choix">
+          <label><input type="radio" name="style" value="lignes" checked>Lignes de relief</label>
+          <label><input type="radio" name="style" value="carte">Carte</label>
+        </div>
+      </fieldset>
+      <fieldset id="reglage-lignes">
+        <label class="etiq" for="lignes">Lignes <output for="lignes" id="o-lignes">70</output></label>
+        <input type="range" id="lignes" name="lignes" min="30" max="140" step="5" value="70">
+      </fieldset>
+      <fieldset>
+        <legend>Couleurs</legend>
+        <div class="choix" id="couleurs"></div>
+      </fieldset>
+      <button class="telecharger" type="button">Télécharger l'affiche (PNG)</button>
+    </form>
+  </div>
+</dialog>
+
+<script type="module">
+import * as THREE from './assets/three/three.module.js';
+import { chargeRelief, geometrie, altitude, uv, N, LARG, PROF, LAC, etiquettes, reduit, telephone } from './assets/lac.js';
+
+const EXA = 1.6, EAU = 448;
+const groupes = [
+  ['Se baigner', [
+    ['Plage d\'Albigny', 'Annecy-le-Vieux', [45.906, 6.148], 'Grande pelouse en pente douce, face à tout le lac. Accès libre.'],
+    ['Plage de Sévrier', 'rive ouest', [45.864, 6.146], 'Petite plage abritée, la piste cyclable passe juste derrière.'],
+    ['Plage de Saint-Jorioz', 'rive ouest', [45.8395, 6.1715], 'Ponton et pelouse, au bord du Grand Lac.'],
+    ['Plage du bout du lac', 'Doussard', [45.7925, 6.2185], 'La plus au sud, au bord de la réserve naturelle. L\'eau y est souvent la plus chaude.'],
+  ]],
+  ['Marcher', [
+    ['La Tournette', '2 351 m', [45.832, 6.287], 'Le plus haut sommet autour du lac. La fin se fait dans le rocher : il faut avoir le pied sûr.'],
+    ['Crêt de Châtillon', '1 699 m', [45.792, 6.104], 'Sommet du Semnoz, avec une table d\'orientation tournée vers le mont Blanc.'],
+    ['Mont Veyrier', '1 291 m', [45.903, 6.183], 'Juste au-dessus d\'Annecy : la vue plonge sur la ville et le Petit Lac en entier.'],
+  ]],
+  ['Voir', [
+    ['Col de la Forclaz', '1 157 m', [45.813, 6.247], 'Les parapentes décollent d\'ici et se posent au bord du lac, à Doussard.'],
+    ['Duingt', 'presqu\'île', [45.828, 6.199], 'Le village qui coupe le lac en deux, avec son château posé sur l\'eau.'],
+    ['Réserve du bout du lac', 'roselières', [45.785, 6.214], 'Marais protégé où la rivière arrive dans le lac. Sentier sur pilotis.'],
+  ]],
+];
+
+// Liste accessible : un bouton par lieu, la description s'ouvre en dessous.
+const boite = document.getElementById('lieux');
+const lieux = [];
+for (const [titre, items] of groupes) {
+  const h = document.createElement('h2'); h.textContent = titre;
+  const ul = document.createElement('ul'); ul.className = 'liste';
+  for (const [nom, info, ll, texte] of items) {
+    const i = lieux.length;
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button" aria-expanded="false" aria-controls="d${i}"><span></span><small></small></button><div id="d${i}" hidden><p></p><button class="creer" type="button">Créer l'affiche de ce lieu</button></div>`;
+    li.querySelector('span').textContent = nom;
+    li.querySelector('small').textContent = info;
+    li.querySelector('p').textContent = texte;
+    ul.append(li);
+    lieux.push({ nom, info, ll, eau: titre === 'Se baigner', bouton: li.querySelector('button'), texte: li.querySelector('div'), creer: li.querySelector('.creer') });
+  }
+  boite.append(h, ul);
+}
+
+// Carte peinte à partir des altitudes : teintes par étage, ombrage depuis le nord-ouest, courbes tous les 100 m.
+function peinture(alt, T, u0 = 0, v0 = 0, L = 1) {
+  const c = new OffscreenCanvas(T, T), g = c.getContext('2d'), img = g.createImageData(T, T), d = img.data;
+  const h = new Float32Array(T * T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) h[y * T + x] = altitude(alt, u0 + x / (T - 1) * L, v0 + y / (T - 1) * L);
+  const paliers = [[440, [214, 228, 196]], [700, [204, 219, 176]], [1100, [226, 219, 182]], [1500, [214, 196, 162]], [1900, [196, 186, 176]], [2300, [240, 238, 234]]];
+  const teinte = a => {
+    for (let k = 1; k < paliers.length; k++) if (a < paliers[k][0]) {
+      const [a0, c0] = paliers[k - 1], [a1, c1] = paliers[k], t = (a - a0) / (a1 - a0);
+      return c0.map((v, j) => v + (c1[j] - v) * t);
+    }
+    return paliers.at(-1)[1];
+  };
+  // Pente mesurée sur 3 points du relief d'origine : sinon les mètres arrondis et les rayures des données font des marches.
+  const s = Math.max(1, Math.round(T / (180 * L))), pas = LARG * 1000 * L / T, lx = -0.6, ly = -0.6, lz = 0.53;
+  for (let y = s; y < T - s; y++) for (let x = s; x < T - s; x++) {
+    const k = y * T + x, a = h[k], o = k * 4;
+    const eau = a <= EAU;
+    let r, v, b;
+    if (eau) {
+      const rive = h[k - 1] > EAU || h[k + 1] > EAU || h[k - T] > EAU || h[k + T] > EAU;
+      [r, v, b] = rive ? [92, 150, 184] : [150, 196, 218];
+    } else {
+      const dx = (h[k + s] - h[k - s]) * 2.2 / (2 * s * pas), dy = (h[k + s * T] - h[k - s * T]) * 2.2 / (2 * s * pas);
+      const n = Math.hypot(dx, dy, 1), lum = Math.max(0, (-dx * lx - dy * ly + lz) / n);
+      const f = 0.62 + 0.55 * lum;
+      [r, v, b] = teinte(a).map(c => c * f);
+      const q = Math.floor(a / 100), qq = [h[k + 1], h[k + T]].some(n2 => Math.floor(n2 / 100) !== q);
+      if (qq) { const m = q % 5 === 0 ? 0.62 : 0.8; r *= m; v *= m; b *= m; }
+    }
+    d[o] = r; d[o + 1] = v; d[o + 2] = b; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+const canvas = document.querySelector('.carte');
+try {
+  const alt = await chargeRelief();
+  const tel = telephone();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, tel ? 1.5 : 2));
+  const scene = new THREE.Scene();
+  const papier = new THREE.Color('#f3eee4');
+  scene.background = papier;
+  scene.fog = new THREE.Fog(papier, 22, tel ? 70 : 46);
+  const camera = new THREE.PerspectiveCamera(tel ? 55 : 38, 1, 0.05, 90);
+
+  const peinte = peinture(alt, tel ? 1024 : 2048);
+  const texture = new THREE.CanvasTexture(peinte);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  scene.add(new THREE.Mesh(geometrie(THREE, alt, tel ? 2 : 1, EXA), new THREE.MeshBasicMaterial({ map: texture })));
+
+  // Les plages sont ramenées au bord de l'eau le plus proche.
+  const sol = ([u, v]) => new THREE.Vector3((u - 0.5) * LARG, (altitude(alt, u, v) - LAC) / 1000 * EXA, (v - 0.5) * PROF);
+  for (const l of lieux) {
+    let [u, v] = uv(l.ll);
+    if (l.eau) {
+      let mieux = 1e9;
+      for (let dj = -25; dj <= 25; dj++) for (let di = -25; di <= 25; di++) {
+        const uu = u + di / (N - 1), vv = v + dj / (N - 1), dd = di * di + dj * dj;
+        if (dd < mieux && altitude(alt, uu, vv) <= EAU) { mieux = dd; l.uv = [uu, vv]; }
+      }
+    }
+    l.p = sol(l.uv || [u, v]);
+  }
+  const place = etiquettes(document.querySelector('.lieux'), lieux.map(l => ({ nom: l.nom, p: l.p, classe: l.eau ? 'eau' : '' })));
+  const etiquettesDom = [...document.querySelectorAll('.lieux span')];
+
+  const ensemble = { pos: tel ? new THREE.Vector3(1, 19, 17) : new THREE.Vector3(1.5, 12.5, 16), cible: new THREE.Vector3(-0.3, 0, -0.8) };
+  const pos = ensemble.pos.clone(), cible = ensemble.cible.clone();
+  const decalage = () => {
+    // Le centre de la carte se place dans la partie visible, à côté (ou au-dessus) du panneau.
+    const p = document.querySelector('.panneau').getBoundingClientRect();
+    const dx = tel ? 0 : -p.width / 2, dy = tel ? p.height / 2 : 0;
+    camera.setViewOffset(innerWidth, innerHeight, dx, dy, innerWidth, innerHeight);
+  };
+  const taille = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; decalage(); camera.updateProjectionMatrix(); dessine(); };
+  const dessine = () => { camera.position.copy(pos); camera.lookAt(cible); renderer.render(scene, camera); place(camera); };
+
+  let vol = 0;
+  const vaVers = (p2, c2, instant) => {
+    cancelAnimationFrame(vol);
+    if (instant || reduit()) { pos.copy(p2); cible.copy(c2); dessine(); return; }
+    const p1 = pos.clone(), c1 = cible.clone(), t0 = performance.now(), D = 900;
+    const pas = now => {
+      const x = Math.min((now - t0) / D, 1), e = 1 - Math.pow(1 - x, 3);
+      pos.lerpVectors(p1, p2, e); cible.lerpVectors(c1, c2, e); dessine();
+      if (x < 1) vol = requestAnimationFrame(pas);
+    };
+    vol = requestAnimationFrame(pas);
+  };
+
+  const retour = document.querySelector('.retour');
+  const choisis = (i, instant) => {
+    lieux.forEach((l, j) => {
+      const ouvert = j === i;
+      l.bouton.setAttribute('aria-expanded', ouvert);
+      l.texte.hidden = !ouvert;
+      etiquettesDom[j].classList.toggle('actif', ouvert);
+    });
+    retour.hidden = i < 0;
+    if (i < 0) return vaVers(ensemble.pos, ensemble.cible, instant);
+    const p = lieux[i].p, haut = (lieux[i].eau ? 4.6 : 6.4) * (tel ? 1.3 : 1);
+    vaVers(new THREE.Vector3(p.x + 0.6, p.y + haut, p.z + haut * 1.15), p.clone(), instant);
+  };
+  // Pas d'animation quand l'action vient du clavier (detail = 0).
+  lieux.forEach((l, i) => l.bouton.addEventListener('click', e => choisis(l.bouton.getAttribute('aria-expanded') === 'true' ? -1 : i, e.detail === 0)));
+  retour.addEventListener('click', e => { choisis(-1, e.detail === 0); lieux[0].bouton.focus(); });
+
+  addEventListener('resize', taille);
+  taille();
+
+  // Affiche du lieu choisi : une fenêtre de 6,5 km autour de lui, en lignes de relief ou en carte.
+  const palettes = {
+    papier: { nom: 'Papier', fond: '#f3eee4', trait: '#2b2620', lac: '#2f6f96' },
+    nuit: { nom: 'Nuit', fond: '#111518', trait: '#e8ebed', lac: '#59b4e0' },
+    lac: { nom: 'Lac', fond: '#123049', trait: '#d8e7f1', lac: '#f2b33a' },
+  };
+  const couleurs = document.getElementById('couleurs');
+  for (const [cle, p] of Object.entries(palettes)) {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="radio" name="couleurs" value="${cle}"${cle === 'papier' ? ' checked' : ''}><span class="pastille" style="background:linear-gradient(135deg,${p.fond} 50%,${p.lac} 50%)"></span>${p.nom}`;
+    couleurs.append(l);
+  }
+  const dialogue = document.querySelector('.poster'), fp = document.getElementById('f-poster'), apercu = dialogue.querySelector('canvas');
+  // lignes lu sur le champ : désactivé (style carte), il manque dans FormData.
+  const reglages = () => { const d = new FormData(fp); return { style: d.get('style'), lignes: +fp.lignes.value, couleurs: d.get('couleurs') }; };
+  const dms = (x, h) => { const d = Math.floor(x), m = Math.round((x - d) * 60); return `${d}°${String(m).padStart(2, '0')}′ ${h}`; };
+  const DEMI = 0.15, cache = {};
+  const cadre = l => {
+    const [cu, cv] = l.uv || uv(l.ll);
+    const u0 = Math.min(Math.max(cu - DEMI, 0), 1 - 2 * DEMI), v0 = Math.min(Math.max(cv - DEMI, 0), 1 - 2 * DEMI);
+    return { cu, cv, u0, v0 };
+  };
+  await Promise.all([document.fonts.load('600 40px Fraunces'), document.fonts.load('600 16px Figtree')]);
+
+  function affiche(g, W, H, l, o) {
+    const pal = palettes[o.couleurs], s = W / 900, X = 70 * s, Y = 170 * s, C = 760 * s, { cu, cv, u0, v0 } = cadre(l), L2 = 2 * DEMI;
+    g.fillStyle = pal.fond; g.fillRect(0, 0, W, H);
+    let mx, my;
+    if (o.style === 'carte') {
+      // Repeinte à la taille de l'affiche, sur la seule fenêtre du lieu : nette même en 2700 px.
+      const T = Math.round(C), cle = `${l.nom}|${T}`;
+      if (cache.cle !== cle) Object.assign(cache, { cle, img: peinture(alt, T, u0, v0, L2) });
+      g.drawImage(cache.img, X, Y);
+      mx = X + (cu - u0) / L2 * C; my = Y + (cv - v0) / L2 * C;
+    } else {
+      const n = o.lignes, E = 300;
+      let bas = 1e9, haut = -1e9;
+      for (let j = 0; j <= 40; j++) for (let i = 0; i <= 40; i++) { const a = altitude(alt, u0 + i / 40 * L2, v0 + j / 40 * L2); bas = Math.min(bas, a); haut = Math.max(haut, a); }
+      const amp = C * 0.28, y = (r, a) => Y + C * 0.27 + r / (n - 1) * C * 0.73 - (a - bas) / Math.max(haut - bas, 1) * amp;
+      g.lineJoin = 'round';
+      for (let r = 0; r < n; r++) {
+        const v = v0 + r / (n - 1) * L2, pts = [];
+        for (let k = 0; k <= E; k++) { const u = u0 + k / E * L2, a = altitude(alt, u, v); pts.push([X + k / E * C, y(r, a), a <= EAU]); }
+        g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+        for (const q of pts) g.lineTo(q[0], q[1]);
+        g.lineTo(X + C, Y + C + 4 * s); g.lineTo(X, Y + C + 4 * s); g.closePath();
+        g.fillStyle = pal.fond; g.fill();
+        let k = 0;
+        while (k < E) {
+          const eau = pts[k][2] && pts[k + 1][2];
+          g.beginPath(); g.moveTo(pts[k][0], pts[k][1]);
+          while (k < E && (pts[k][2] && pts[k + 1][2]) === eau) { k++; g.lineTo(pts[k][0], pts[k][1]); }
+          g.strokeStyle = eau ? pal.lac : pal.trait; g.lineWidth = (eau ? 2.4 : 1.5) * s; g.stroke();
+        }
+      }
+      mx = X + (cu - u0) / L2 * C; my = y((cv - v0) / L2 * (n - 1), altitude(alt, cu, cv));
+    }
+    g.beginPath(); g.arc(mx, my, 9 * s, 0, 7); g.fillStyle = pal.lac; g.fill();
+    g.lineWidth = 3 * s; g.strokeStyle = pal.fond; g.stroke();
+    g.fillStyle = pal.trait; g.font = `600 ${15 * s}px Figtree`; g.textBaseline = 'alphabetic';
+    g.fillText('LAC D\'ANNECY', X, 120 * s);
+    g.textAlign = 'right'; g.fillText(`${dms(l.ll[0], 'N')} · ${dms(l.ll[1], 'E')}`, X + C, 120 * s); g.textAlign = 'left';
+    let taillePolice = 104;
+    do g.font = `600 ${taillePolice * s}px Fraunces`; while (g.measureText(l.nom).width > C && (taillePolice -= 4) > 40);
+    g.fillText(l.nom, X - 3 * s, 1060 * s);
+    g.font = `600 ${15 * s}px Figtree`;
+    g.fillText(l.info.toUpperCase(), X, 1120 * s);
+    g.textAlign = 'right'; g.fillStyle = pal.lac; g.fillText('RELIEF IGN', X + C, 1120 * s); g.textAlign = 'left';
+  }
+
+  let lieuAffiche = null;
+  const majApercu = () => {
+    const o = reglages();
+    document.getElementById('reglage-lignes').disabled = o.style === 'carte';
+    document.getElementById('o-lignes').value = o.lignes;
+    affiche(apercu.getContext('2d'), apercu.width, apercu.height, lieuAffiche, o);
+  };
+  fp.addEventListener('input', majApercu);
+  dialogue.addEventListener('close', () => lieuAffiche.creer.focus());
+  lieux.forEach(l => l.creer.addEventListener('click', () => {
+    lieuAffiche = l;
+    dialogue.querySelector('#t-poster span').textContent = l.nom;
+    majApercu();
+    dialogue.showModal();
+  }));
+  dialogue.querySelector('.telecharger').addEventListener('click', () => {
+    const o = reglages(), grand = document.createElement('canvas');
+    grand.width = 2700; grand.height = 3600;
+    affiche(grand.getContext('2d'), grand.width, grand.height, lieuAffiche, o);
+    grand.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = `lac-annecy-${lieuAffiche.nom.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}-${o.style}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+  });
+} catch (e) {
+  console.warn('Carte 3D indisponible :', e.message);
+}
+</script>
+</body>
+</html>
