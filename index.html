@@ -20,20 +20,21 @@
 <meta property="og:locale" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-<script src="/stats/compteur.js" defer></script>
 <meta name="theme-color" content="#f3eee4">
 <link rel="preload" href="assets/donnees/relief.bin" as="fetch" crossorigin>
 <style>
 @font-face{font-family:Fraunces;src:url(assets/polices/fraunces-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:Fraunces;src:url(assets/polices/fraunces-latin-opsz-italic.woff2) format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
 @font-face{font-family:Figtree;src:url(assets/polices/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
-:root{--papier:oklch(0.96 0.014 85);--encre:oklch(0.27 0.03 60);--doux:oklch(0.45 0.03 60);--trait:oklch(0.86 0.02 80);--lac:oklch(0.47 0.1 232);--choisi:oklch(0.92 0.03 232);--panneau:27rem}
+:root{--papier:oklch(0.96 0.014 85);--encre:oklch(0.27 0.03 60);--doux:oklch(0.45 0.03 60);--trait:oklch(0.86 0.02 80);--lac:oklch(0.47 0.1 232);--choisi:oklch(0.92 0.03 232);--panneau:24rem}
 *{box-sizing:border-box}
 html{color-scheme:light;-webkit-text-size-adjust:100%}
 body{margin:0;font:400 1.0625rem/1.5 Figtree,system-ui,sans-serif;color:var(--encre);background:var(--papier)}
 a{color:inherit}
 :focus-visible{outline:3px solid var(--lac);outline-offset:2px;border-radius:3px}
-.carte{position:fixed;inset:0;width:100%;height:100%;display:block}
+.carte{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.carte.tenu{cursor:grabbing}
+.aide{color:var(--doux);font-size:1rem}
 .lieux{position:fixed;inset:0;pointer-events:none;z-index:1}
 .lieux span{position:absolute;left:0;top:0;font:600 1rem/1 Figtree,sans-serif;color:var(--encre);white-space:nowrap;opacity:0;transition:opacity .2s;
   text-shadow:0 0 3px var(--papier),0 0 3px var(--papier),0 0 6px var(--papier);translate:-50% -100%;padding-bottom:.55rem}
@@ -87,7 +88,7 @@ h2{font:600 1.35rem Fraunces,serif;margin:1.4rem 0 .3rem}
 
 @media (max-width:700px){
   :root{--panneau:100%}
-  .panneau{top:auto;height:52svh;border-right:0;border-top:1px solid var(--trait);border-radius:12px 12px 0 0;padding:1.1rem 1rem 2rem;box-shadow:0 -10px 30px -18px oklch(0.27 0.03 60 / .5)}
+  .panneau{top:auto;height:45svh;border-right:0;border-top:1px solid var(--trait);border-radius:12px 12px 0 0;padding:1.1rem 1rem 2rem;box-shadow:0 -10px 30px -18px oklch(0.27 0.03 60 / .5)}
   h1{font-size:2.3rem;margin-bottom:.7rem}
   .poster{width:100%;max-width:100%;max-height:100svh;height:100svh;border-radius:0}
   .poster-corps{grid-template-columns:1fr;padding:1rem}
@@ -107,6 +108,7 @@ h2{font:600 1.35rem Fraunces,serif;margin:1.4rem 0 .3rem}
     <li><b>82 m</b>au plus profond</li>
   </ul>
   <p>Choisissez un lieu : la carte s'y rend, et vous pouvez en faire une affiche. Le relief est celui de l'IGN, sans retouche, avec une courbe tous les 100 m.</p>
+  <p class="aide">Pour vous promener : faites glisser la carte, zoomez à la molette ou en pinçant, tournez au clic droit ou à deux doigts.</p>
   <div id="lieux"></div>
   <button class="retour" type="button" hidden>Revoir tout le lac</button>
   <footer>Relief : IGN, Géoplateforme (licence ouverte Etalab 2.0). Informations indicatives. Un projet de <a href="/projets.html">Pierre Dunand-Chatellet</a>.</footer>
@@ -250,7 +252,7 @@ try {
   const place = etiquettes(document.querySelector('.lieux'), lieux.map(l => ({ nom: l.nom, p: l.p, classe: l.eau ? 'eau' : '' })));
   const etiquettesDom = [...document.querySelectorAll('.lieux span')];
 
-  const ensemble = { pos: tel ? new THREE.Vector3(1, 19, 17) : new THREE.Vector3(1.5, 12.5, 16), cible: new THREE.Vector3(-0.3, 0, -0.8) };
+  const ensemble = { pos: tel ? new THREE.Vector3(0.9, 17.1, 15.2) : new THREE.Vector3(1.2, 10.6, 13.5), cible: new THREE.Vector3(-0.3, 0, -0.8) };
   const pos = ensemble.pos.clone(), cible = ensemble.cible.clone();
   const decalage = () => {
     // Le centre de la carte se place dans la partie visible, à côté (ou au-dessus) du panneau.
@@ -290,6 +292,50 @@ try {
   // Pas d'animation quand l'action vient du clavier (detail = 0).
   lieux.forEach((l, i) => l.bouton.addEventListener('click', e => choisis(l.bouton.getAttribute('aria-expanded') === 'true' ? -1 : i, e.detail === 0)));
   retour.addEventListener('click', e => { choisis(-1, e.detail === 0); lieux[0].bouton.focus(); });
+
+  // Promenade : glisser pour se déplacer, molette ou pincement pour zoomer, clic droit ou deux doigts pour tourner.
+  const doigts = new Map(), borne = (x, a) => Math.min(Math.max(x, -a), a), HAUT = new THREE.Vector3(0, 1, 0);
+  let attente = 0;
+  const apres = () => {
+    const g = (altitude(alt, pos.x / LARG + 0.5, pos.z / PROF + 0.5) - LAC) / 1000 * EXA + 0.4;
+    pos.y = Math.max(pos.y, g);
+    retour.hidden = false;
+    if (!attente) attente = requestAnimationFrame(() => { attente = 0; dessine(); });
+  };
+  const deplace = (dx, dy) => {
+    const k = pos.distanceTo(cible) * 2 * Math.tan(camera.fov * Math.PI / 360) / innerHeight;
+    const av = cible.clone().sub(pos).setY(0).normalize(), dr = new THREE.Vector3(-av.z, 0, av.x);
+    const o = pos.clone().sub(cible);
+    cible.add(dr.multiplyScalar(-dx * k)).add(av.multiplyScalar(dy * k * 1.6));
+    cible.x = borne(cible.x, LARG / 2); cible.z = borne(cible.z, PROF / 2);
+    pos.copy(cible).add(o);
+  };
+  const zoom = f => { const o = pos.clone().sub(cible); pos.copy(cible).add(o.setLength(Math.min(Math.max(o.length() * f, 1.5), tel ? 32 : 26))); };
+  const tourne = a => pos.sub(cible).applyAxisAngle(HAUT, a).add(cible);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    doigts.set(e.pointerId, [e.clientX, e.clientY]);
+    cancelAnimationFrame(vol);
+    canvas.classList.add('tenu');
+  });
+  canvas.addEventListener('pointermove', e => {
+    const avant = doigts.get(e.pointerId);
+    if (!avant) return;
+    if (doigts.size === 2) {
+      const autre = [...doigts].find(([id]) => id !== e.pointerId)[1];
+      const d0 = Math.hypot(avant[0] - autre[0], avant[1] - autre[1]), d1 = Math.hypot(e.clientX - autre[0], e.clientY - autre[1]);
+      zoom(d0 / Math.max(d1, 1));
+      tourne(Math.atan2(e.clientY - autre[1], e.clientX - autre[0]) - Math.atan2(avant[1] - autre[1], avant[0] - autre[0]));
+    } else if (e.buttons & 2 || e.shiftKey) tourne((e.clientX - avant[0]) * 0.008);
+    else deplace(e.clientX - avant[0], e.clientY - avant[1]);
+    doigts.set(e.pointerId, [e.clientX, e.clientY]);
+    apres();
+  });
+  const lache = e => { doigts.delete(e.pointerId); if (!doigts.size) canvas.classList.remove('tenu'); };
+  canvas.addEventListener('pointerup', lache);
+  canvas.addEventListener('pointercancel', lache);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(vol); zoom(Math.exp(e.deltaY * 0.0015)); apres(); }, { passive: false });
 
   addEventListener('resize', taille);
   taille();
