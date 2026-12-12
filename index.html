@@ -11,7 +11,7 @@
 <meta property="og:title" content="Le lac d'Annecy en relief : carte 3D et affiches">
 <meta property="og:description" content="Le vrai relief du lac d'Annecy en 3D : choisissez une plage, un sommet ou un point de vue, la carte s'y rend, puis créez l'affiche de ce lieu en PNG.">
 <meta property="og:url" content="https://dunandchatellet.fr/lac/">
-<meta property="og:image" content="https://dunandchatellet.fr/lac/assets/apercu.jpg?v=20261211-1">
+<meta property="og:image" content="https://dunandchatellet.fr/lac/assets/apercu.jpg?v=20261212-1">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -107,7 +107,7 @@ h2{font:600 1.35rem Fraunces,serif;margin:1.4rem 0 .3rem}
     <li><b>27 km²</b>d'eau</li>
     <li><b>82 m</b>au plus profond</li>
   </ul>
-  <p>Choisissez un lieu : la carte s'y rend, et vous pouvez en faire une affiche. Le relief est celui de l'IGN, sans retouche, avec une courbe tous les 100 m.</p>
+  <p>Choisissez un lieu : la carte s'y rend, et vous pouvez en faire une affiche. Le relief et le contour du lac sont ceux de l'IGN, avec une courbe tous les 100 m.</p>
   <p class="aide">Pour vous promener : faites glisser la carte, zoomez à la molette ou en pinçant, tournez au clic droit ou à deux doigts.</p>
   <div id="lieux"></div>
   <button class="retour" type="button" hidden>Revoir tout le lac</button>
@@ -143,7 +143,7 @@ h2{font:600 1.35rem Fraunces,serif;margin:1.4rem 0 .3rem}
 import * as THREE from './assets/three/three.module.js';
 import { chargeRelief, geometrie, altitude, uv, N, LARG, PROF, LAC, etiquettes, reduit, telephone } from './assets/lac.js';
 
-const EXA = 1.6, EAU = 448;
+const EXA = 1.6;
 const groupes = [
   ['Se baigner', [
     ['Plage d\'Albigny', 'Annecy-le-Vieux', [45.906, 6.148], 'Grande pelouse en pente douce, face à tout le lac. Accès libre.'],
@@ -182,10 +182,24 @@ for (const [titre, items] of groupes) {
   boite.append(h, ul);
 }
 
+// Eau d'après le contour officiel du lac : l'altitude ne suffit pas, la plaine du Fier est plus basse que lui.
+let contour;
+function eauDe(T, u0 = 0, v0 = 0, L = 1) {
+  const g = new OffscreenCanvas(T, T).getContext('2d');
+  g.beginPath();
+  for (const anneau of contour) {
+    for (const ll of anneau) { const [u, v] = uv(ll); g.lineTo((u - u0) / L * (T - 1) + 0.5, (v - v0) / L * (T - 1) + 0.5); }
+    g.closePath();
+  }
+  g.fill('evenodd');
+  const d = g.getImageData(0, 0, T, T).data;
+  return Uint8Array.from({ length: T * T }, (_, k) => d[k * 4 + 3] > 127);
+}
+
 // Carte peinte à partir des altitudes : teintes par étage, ombrage depuis le nord-ouest, courbes tous les 100 m.
 function peinture(alt, T, u0 = 0, v0 = 0, L = 1) {
   const c = new OffscreenCanvas(T, T), g = c.getContext('2d'), img = g.createImageData(T, T), d = img.data;
-  const h = new Float32Array(T * T);
+  const h = new Float32Array(T * T), lac = eauDe(T, u0, v0, L);
   for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) h[y * T + x] = altitude(alt, u0 + x / (T - 1) * L, v0 + y / (T - 1) * L);
   const paliers = [[440, [214, 228, 196]], [700, [204, 219, 176]], [1100, [226, 219, 182]], [1500, [214, 196, 162]], [1900, [196, 186, 176]], [2300, [240, 238, 234]]];
   const teinte = a => {
@@ -199,10 +213,9 @@ function peinture(alt, T, u0 = 0, v0 = 0, L = 1) {
   const s = Math.max(1, Math.round(T / (180 * L))), pas = LARG * 1000 * L / T, lx = -0.6, ly = -0.6, lz = 0.53;
   for (let y = s; y < T - s; y++) for (let x = s; x < T - s; x++) {
     const k = y * T + x, a = h[k], o = k * 4;
-    const eau = a <= EAU;
     let r, v, b;
-    if (eau) {
-      const rive = h[k - 1] > EAU || h[k + 1] > EAU || h[k - T] > EAU || h[k + T] > EAU;
+    if (lac[k]) {
+      const rive = !(lac[k - 1] && lac[k + 1] && lac[k - T] && lac[k + T]);
       [r, v, b] = rive ? [92, 150, 184] : [150, 196, 218];
     } else {
       const dx = (h[k + s] - h[k - s]) * 2.2 / (2 * s * pas), dy = (h[k + s * T] - h[k - s * T]) * 2.2 / (2 * s * pas);
@@ -220,7 +233,12 @@ function peinture(alt, T, u0 = 0, v0 = 0, L = 1) {
 
 const canvas = document.querySelector('.carte');
 try {
-  const alt = await chargeRelief();
+  const [alt, rep] = await Promise.all([chargeRelief(), fetch('assets/donnees/contour.json')]);
+  if (!rep.ok) throw new Error('contour introuvable');
+  contour = await rep.json();
+  // L'eau est plate : les données de l'IGN y varient de plusieurs mètres.
+  const lacN = eauDe(N);
+  lacN.forEach((e, k) => { if (e) alt[k] = LAC; });
   const tel = telephone();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, tel ? 1.5 : 2));
@@ -244,7 +262,7 @@ try {
       let mieux = 1e9;
       for (let dj = -25; dj <= 25; dj++) for (let di = -25; di <= 25; di++) {
         const uu = u + di / (N - 1), vv = v + dj / (N - 1), dd = di * di + dj * dj;
-        if (dd < mieux && altitude(alt, uu, vv) <= EAU) { mieux = dd; l.uv = [uu, vv]; }
+        if (dd < mieux && lacN[Math.round(vv * (N - 1)) * N + Math.round(uu * (N - 1))]) { mieux = dd; l.uv = [uu, vv]; }
       }
     }
     l.p = sol(l.uv || [u, v]);
@@ -375,14 +393,14 @@ try {
       g.drawImage(cache.img, X, Y);
       mx = X + (cu - u0) / L2 * C; my = Y + (cv - v0) / L2 * C;
     } else {
-      const n = o.lignes, E = 300;
+      const n = o.lignes, E = 300, lac = eauDe(E + 1, u0, v0, L2);
       let bas = 1e9, haut = -1e9;
       for (let j = 0; j <= 40; j++) for (let i = 0; i <= 40; i++) { const a = altitude(alt, u0 + i / 40 * L2, v0 + j / 40 * L2); bas = Math.min(bas, a); haut = Math.max(haut, a); }
       const amp = C * 0.28, y = (r, a) => Y + C * 0.27 + r / (n - 1) * C * 0.73 - (a - bas) / Math.max(haut - bas, 1) * amp;
       g.lineJoin = 'round';
       for (let r = 0; r < n; r++) {
-        const v = v0 + r / (n - 1) * L2, pts = [];
-        for (let k = 0; k <= E; k++) { const u = u0 + k / E * L2, a = altitude(alt, u, v); pts.push([X + k / E * C, y(r, a), a <= EAU]); }
+        const v = v0 + r / (n - 1) * L2, rang = Math.round(r / (n - 1) * E) * (E + 1), pts = [];
+        for (let k = 0; k <= E; k++) { const u = u0 + k / E * L2, a = altitude(alt, u, v); pts.push([X + k / E * C, y(r, a), lac[rang + k]]); }
         g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
         for (const q of pts) g.lineTo(q[0], q[1]);
         g.lineTo(X + C, Y + C + 4 * s); g.lineTo(X, Y + C + 4 * s); g.closePath();
